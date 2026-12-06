@@ -1,0 +1,3 @@
+DROP TABLE IF EXISTS roles;
+
+DROP FUNCTION IF EXISTS set_updated_at();
