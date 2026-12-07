@@ -80,3 +80,46 @@ routes.RegisterCategoryRoutes(app, categoryDelivery, competencyCategoryDelivery,
 | 10 | Endpoint kategori di belakang AuthMiddleware (belum role admin) | routes/category_routes.go | role middleware belum ada |
 
 Semua usulan di atas tidak menyentuh query Authentication Sania yang sudah ada.
+
+## Catatan Aldha — Portfolio, Evidence, Competency (branch feature/portfolio-management)
+
+### Route yang perlu didaftarkan di main.go (milik Sania, BELUM diedit)
+
+```go
+portfolioRepo := repository.NewPortfolioRepository(dbPool)
+evidenceRepo := repository.NewEvidenceRepository(dbPool)
+competencyRepo := repository.NewCompetencyRepository(dbPool)
+roleRepo := repository.NewRoleRepository(dbPool)
+
+portfolioService := service.NewPortfolioService(portfolioRepo, categoryRepo, roleRepo)
+evidenceService := service.NewEvidenceService(evidenceRepo, portfolioRepo, roleRepo)
+competencyService := service.NewCompetencyService(competencyRepo, competencyCategoryRepo, roleRepo)
+
+portfolioDelivery := httpdelivery.NewPortfolioDelivery(portfolioService)
+evidenceDelivery := httpdelivery.NewEvidenceDelivery(evidenceService)
+competencyDelivery := httpdelivery.NewCompetencyDelivery(competencyService)
+
+routes.RegisterPortfolioRoutes(app, portfolioDelivery, cfg)
+routes.RegisterEvidenceRoutes(app, evidenceDelivery, cfg)
+routes.RegisterCompetencyRoutes(app, competencyDelivery, cfg)
+```
+
+Endpoint baru (semua di belakang AuthMiddleware, `user_id` dari JWT):
+- `POST/GET /portfolios`, `GET/PUT/DELETE /portfolios/:id` (pagination `?page=&limit=&category_id=`)
+- `POST/GET /portfolios/:id/evidences`, `GET/PUT/DELETE /evidences/:id`
+- `POST/GET /competencies`, `GET/PUT/DELETE /competencies/:id`
+
+### Perilaku yang menyimpang dari migration (ditegakkan di service, bukan mengubah migration)
+
+1. Hapus/ubah portofolio, bukti, atau kompetensi dengan pengajuan `pending` ditolak 409 di service, padahal FK migration memakai CASCADE. Alasannya: mencegah pengajuan yang sedang berjalan hilang diam-diam.
+2. `evidence_type` dibatasi `certificate|document|photo|link` dan `proficiency_level` dibatasi `beginner|intermediate|advanced|expert` — hanya divalidasi di service, kolom DB tetap VARCHAR bebas.
+
+### Ketergantungan pada Authentication (belum ada, bukan blocker)
+
+- JWT hanya membawa `user_id`; pengecekan role dilakukan via `RoleRepository.FindRoleNameByUserID` (join `users`-`roles`). `users.role_id` NULL dianggap bukan admin/validator.
+- `main.go` belum memanggil route-route di atas; semua handler sudah diuji via unit/integration test tanpa main.go.
+
+### Hasil pengujian (fitur portfolio-management)
+
+- `gofmt`, `go vet ./...`, `go build ./...` bersih.
+- `go test ./...` PASS termasuk: 11 unit test service portfolio, 10 evidence, 8 competency, handler test tiap delivery, dan 3 integration test repository terhadap Postgres 17 (migration dari database kosong + seed).
