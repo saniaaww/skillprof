@@ -21,7 +21,6 @@ func main() {
 	}
 
 	cfg := config.LoadAppConfig()
-
 	logger := config.InitLogger()
 
 	dbPool, err := database.ConnectPostgres(cfg)
@@ -38,15 +37,63 @@ func main() {
 	userRepo := repository.NewUserRepository(dbPool)
 	sessionRepo := repository.NewAuthSessionRepository(dbPool)
 
-	// Initialize service
-	authService := service.NewAuthService(
-		userRepo,
-		sessionRepo,
-		cfg,
+	categoryRepo := repository.NewCategoryRepository(dbPool)
+	competencyCategoryRepo := repository.NewCompetencyCategoryRepository(dbPool)
+	portfolioRepo := repository.NewPortfolioRepository(dbPool)
+	competencyRepo := repository.NewCompetencyRepository(dbPool)
+	evidenceRepo := repository.NewEvidenceRepository(dbPool)
+	roleRepo := repository.NewRoleRepository(dbPool)
+	validationRepo := repository.NewValidationRepository(dbPool)
+
+	// Initialize authentication service and delivery
+	authService := service.NewAuthService(userRepo, sessionRepo, cfg)
+	authDelivery := httpdelivery.NewAuthDelivery(authService)
+
+	// Initialize category service and delivery
+	categoryService := service.NewCategoryService(categoryRepo)
+	categoryDelivery := httpdelivery.NewCategoryDelivery(categoryService)
+
+	// Initialize competency category service and delivery
+	competencyCategoryService := service.NewCompetencyCategoryService(
+		competencyCategoryRepo,
+	)
+	competencyCategoryDelivery := httpdelivery.NewCompetencyCategoryDelivery(
+		competencyCategoryService,
 	)
 
-	// Initialize delivery
-	authDelivery := httpdelivery.NewAuthDelivery(authService)
+	// Initialize portfolio service and delivery
+	portfolioService := service.NewPortfolioService(
+		portfolioRepo,
+		categoryRepo,
+		roleRepo,
+	)
+	portfolioDelivery := httpdelivery.NewPortfolioDelivery(portfolioService)
+
+	// Initialize competency service and delivery
+	competencyService := service.NewCompetencyService(
+		competencyRepo,
+		competencyCategoryRepo,
+		roleRepo,
+	)
+	competencyDelivery := httpdelivery.NewCompetencyDelivery(competencyService)
+
+	// Initialize evidence service and delivery
+	evidenceService := service.NewEvidenceService(
+		evidenceRepo,
+		portfolioRepo,
+		roleRepo,
+	)
+	evidenceDelivery := httpdelivery.NewEvidenceDelivery(evidenceService)
+
+	// Initialize validation service and delivery
+	validationService := service.NewValidationService(
+		validationRepo,
+		portfolioRepo,
+		competencyRepo,
+		evidenceRepo,
+		roleRepo,
+	)
+	validationDelivery := httpdelivery.NewValidationDelivery(validationService)
 
 	// Initialize Fiber
 	app := fiber.New(fiber.Config{
@@ -80,6 +127,26 @@ func main() {
 
 	// Register authentication routes
 	routes.RegisterAuthRoutes(app, authDelivery, cfg)
+
+	// Register category routes
+	routes.RegisterCategoryRoutes(
+		app,
+		categoryDelivery,
+		competencyCategoryDelivery,
+		cfg,
+	)
+
+	// Register portfolio routes
+	routes.RegisterPortfolioRoutes(app, portfolioDelivery, cfg)
+
+	// Register competency routes
+	routes.RegisterCompetencyRoutes(app, competencyDelivery, cfg)
+
+	// Register evidence routes
+	routes.RegisterEvidenceRoutes(app, evidenceDelivery, cfg)
+
+	// Register validation routes
+	routes.RegisterValidationRoutes(app, validationDelivery, cfg)
 
 	address := fmt.Sprintf(":%d", cfg.AppPort)
 
