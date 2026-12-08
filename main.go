@@ -134,6 +134,7 @@ func main() {
 		categoryDelivery,
 		competencyCategoryDelivery,
 		cfg,
+		roleRepo,
 	)
 
 	// Register portfolio routes
